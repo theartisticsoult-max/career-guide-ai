@@ -93,11 +93,15 @@ class NewJourneysTestCase(unittest.TestCase):
 
     def test_primary_navigation_uses_new_labels(self):
         base = (ROOT / 'templates' / 'base.html').read_text(encoding='utf-8')
-        for label in ('Dashboard', 'Discover Careers', 'My Recommendations',
-                      'My Roadmap', 'AI Career Mentor', 'Profile &amp; Settings'):
+        for label in ('Dashboard', 'Discover Careers', 'My Journey',
+                      'My Recommendations', 'My Roadmap', 'AI Career Mentor'):
             self.assertIn(label, base)
         for legacy in ('/quiz', '/psychometric-test'):
             self.assertNotIn(f'href="{legacy}"', base)
+        # The public application never asks visitors to log in or register.
+        for removed in ('Sign Up Free', '>Login<', 'Profile &amp; Settings',
+                        'logout-form'):
+            self.assertNotIn(removed, base)
 
     def test_profile_saves_country_and_region(self):
         user = self._new_user('region_user')

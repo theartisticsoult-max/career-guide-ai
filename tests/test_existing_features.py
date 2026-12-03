@@ -17,8 +17,8 @@ class TestExistingFeatures(unittest.TestCase):
         cls.client = app.test_client()
 
     def test_01_public_routes(self):
-        # Index
-        res = self.client.get('/')
+        # The homepage opens the application directly.
+        res = self.client.get('/', follow_redirects=True)
         self.assertEqual(res.status_code, 200)
 
         # Categories

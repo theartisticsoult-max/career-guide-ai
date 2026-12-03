@@ -2,7 +2,6 @@
 from flask import Blueprint, current_app, jsonify, request, session
 
 from app import limiter
-from app.blueprints.auth import login_required
 from app.services import career_data, chat_service
 from app.services.iq_service import submit_iq_test
 from app.services.psychometric_service import submit_psychometric
@@ -11,8 +10,14 @@ from app.services.quiz_service import submit_quiz
 api_bp = Blueprint('api', __name__)
 
 
+def _mentor_user_id():
+    """Guests keep the original anonymous mentor, without saved user context."""
+    if session.get('is_guest'):
+        return None
+    return session.get('user_id')
+
+
 @api_bp.route('/api/quiz/submit', methods=['POST'])
-@login_required
 def quiz_submit():
     try:
         result = submit_quiz(session['user_id'], request.json)
@@ -23,7 +28,6 @@ def quiz_submit():
 
 
 @api_bp.route('/api/psychometric/submit', methods=['POST'])
-@login_required
 def psychometric_submit():
     try:
         result = submit_psychometric(session['user_id'], request.json)
@@ -44,7 +48,7 @@ def api_chatbot():
         if not message:
             return jsonify({'response': "Please enter a question or message."}), 400
 
-        response = chat_service.respond(session.get('user_id'), message, history)
+        response = chat_service.respond(_mentor_user_id(), message, history)
         return jsonify({'response': response})
     except Exception:
         current_app.logger.exception('Chatbot error')
@@ -54,7 +58,7 @@ def api_chatbot():
 @api_bp.route('/api/chatbot/history')
 def api_chatbot_history():
     """Return stored chat messages for the logged-in user."""
-    user_id = session.get('user_id')
+    user_id = _mentor_user_id()
     return jsonify({
         'logged_in': bool(user_id),
         'messages': chat_service.get_display_history(user_id),
@@ -62,11 +66,10 @@ def api_chatbot_history():
 
 
 @api_bp.route('/api/chatbot/clear', methods=['POST'])
-@login_required
 def api_chatbot_clear():
     """Clear the logged-in user's stored conversation."""
     try:
-        chat_service.clear_history(session['user_id'])
+        chat_service.clear_history(_mentor_user_id())
         return jsonify({'success': True})
     except Exception:
         current_app.logger.exception('Chatbot clear error')
@@ -117,7 +120,6 @@ def search():
 
 
 @api_bp.route('/api/iq-test/submit', methods=['POST'])
-@login_required
 def iq_test_submit():
     """Save IQ test results"""
     try:

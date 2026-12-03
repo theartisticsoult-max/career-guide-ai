@@ -135,19 +135,17 @@
         <!-- Pagination -->
         <div class="pagination" id="pagination"></div>
 
-        <!-- Call to Action for Non-Logged In Users -->
-        {% if not session.user_id %}
+        <!-- Call to Action -->
         <div class="cta-signup">
             <div class="cta-content">
                 <h3>Want Personalized Career Recommendations?</h3>
-                <p>Create a free account to save careers, track your progress, and get AI-powered guidance</p>
+                <p>Take a short assessment to see careers that fit you, then build your roadmap.</p>
                 <div class="cta-buttons">
-                    <a href="/register" class="btn btn-primary">Sign Up Free</a>
-                    <a href="/login" class="btn btn-outline">Login</a>
+                    <a href="{{ url_for('main.discovery') }}" class="btn btn-primary">Start Career Discovery</a>
+                    <a href="{{ url_for('main.compare') }}" class="btn btn-outline">Compare Careers</a>
                 </div>
             </div>
         </div>
-        {% endif %}
     </div>
 </section>
 

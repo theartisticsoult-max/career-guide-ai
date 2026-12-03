@@ -21,7 +21,8 @@ def login_required(f):
 def logout_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'user_id' in session:
+        # Anonymous guests may still reach the hidden login/registration pages.
+        if session.get('user_id') and not session.get('is_guest'):
             flash('You are already logged in', 'info')
             return redirect(url_for('main.dashboard'))
         return f(*args, **kwargs)
@@ -54,6 +55,7 @@ def login():
             session['user_id'] = user['id']
             session['username'] = user['username']
             session['is_admin'] = user['is_admin']
+            session['is_guest'] = False
 
             flash('Login successful! Welcome back!', 'success')
             return redirect(url_for('main.dashboard'))
@@ -92,6 +94,7 @@ def register():
             session['user_id'] = result['user_id']
             session['username'] = username
             session['is_admin'] = 0
+            session['is_guest'] = False
             flash('Registration successful! Tell us a little about yourself.', 'success')
             return redirect(url_for('main.profile'))
         else:

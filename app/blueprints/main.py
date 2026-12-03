@@ -1,7 +1,6 @@
 """Public pages and assessment pages."""
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
-from app.blueprints.auth import login_required
 from app.services import (
     assessment_service,
     career_data,
@@ -18,16 +17,26 @@ from data.assessment_questions import (
 )
 main_bp = Blueprint('main', __name__)
 
+# Requests that must not create an anonymous identity.
+_NO_GUEST_ENDPOINTS = {'static', 'main.health_check'}
+
+
+@main_bp.before_app_request
+def _ensure_public_identity():
+    """Give every visitor an isolated anonymous identity, without login."""
+    endpoint = request.endpoint
+    if not endpoint or endpoint in _NO_GUEST_ENDPOINTS:
+        return
+    if endpoint.startswith(('auth.', 'admin.')):
+        return
+    if 'user_id' not in session:
+        user_service.ensure_user_session()
+
 
 @main_bp.route('/')
 def index():
-    """Landing page"""
-    categories = career_data.get_categories()
-    return render_template(
-        'index.html',
-        categories=categories,
-        user_logged_in='user_id' in session,
-    )
+    """Open the main application directly for everyone."""
+    return redirect(url_for('main.dashboard'))
 
 
 @main_bp.route('/categories')
@@ -76,7 +85,6 @@ def resources():
 
 
 @main_bp.route('/assessment', methods=['GET', 'POST'])
-@login_required
 def assessment():
     """Combined three-part assessment with resume support."""
     user_id = session['user_id']
@@ -140,7 +148,6 @@ def assessment():
 
 
 @main_bp.route('/discovery', methods=['GET', 'POST'])
-@login_required
 def discovery():
     """One 12-question discovery assessment (primary Path B)."""
     user_id = session['user_id']
@@ -175,7 +182,6 @@ def discovery():
 
 
 @main_bp.route('/recommendations')
-@login_required
 def recommendations():
     """Show code-ranked careers from the user's latest assessment."""
     result = recommendation_service.get_recommendations(session['user_id'])
@@ -190,7 +196,6 @@ def recommendations():
 
 
 @main_bp.route('/recommendations/choose', methods=['POST'])
-@login_required
 def choose_recommendation():
     """Record a career chosen from the recommendations list."""
     result = recommendation_service.choose_career(
@@ -204,7 +209,6 @@ def choose_recommendation():
 
 
 @main_bp.route('/career/<career_id>/choose', methods=['POST'])
-@login_required
 def choose_career_direct(career_id):
     """Path A: choose a career directly, without taking an assessment."""
     result = recommendation_service.choose_career_direct(session['user_id'], career_id)
@@ -216,7 +220,6 @@ def choose_career_direct(career_id):
 
 
 @main_bp.route('/roadmap', methods=['GET', 'POST'])
-@login_required
 def roadmap():
     """View the chosen career's roadmap and update item progress."""
     user_id = session['user_id']
@@ -234,21 +237,18 @@ def roadmap():
 
 
 @main_bp.route('/quiz')
-@login_required
 def quiz():
     """Legacy quiz now enters the combined assessment."""
     return redirect(url_for('main.assessment'))
 
 
 @main_bp.route('/psychometric-test')
-@login_required
 def psychometric_test():
     """Legacy psychometric test now enters the combined assessment."""
     return redirect(url_for('main.assessment'))
 
 
 @main_bp.route('/results')
-@login_required
 def results():
     """Legacy results page now enters the combined assessment."""
     return redirect(url_for('main.assessment'))
@@ -284,21 +284,18 @@ def compare():
 
 
 @main_bp.route('/psychometric-results')
-@login_required
 def psychometric_results():
     """Legacy results now enter the combined assessment."""
     return redirect(url_for('main.assessment'))
 
 
 @main_bp.route('/dashboard')
-@login_required
 def dashboard():
     """User dashboard"""
     return render_template('dashboard.html', **user_service.get_dashboard_data(session['user_id']))
 
 
 @main_bp.route('/journey')
-@login_required
 def journey():
     """One place for recommendations, the chosen career and the roadmap."""
     user_id = session['user_id']
@@ -313,7 +310,6 @@ def journey():
 
 
 @main_bp.route('/profile', methods=['GET', 'POST'])
-@login_required
 def profile():
     """One-time profile form shown after registration."""
     user_id = session['user_id']
@@ -341,14 +337,12 @@ def profile():
 
 
 @main_bp.route('/iq-test')
-@login_required
 def iq_test():
     """Legacy IQ test now enters the combined assessment."""
     return redirect(url_for('main.assessment'))
 
 
 @main_bp.route('/iq-test-results')
-@login_required
 def iq_test_results():
     """Legacy results now enter the combined assessment."""
     return redirect(url_for('main.assessment'))

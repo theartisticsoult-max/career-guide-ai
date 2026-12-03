@@ -1,7 +1,40 @@
 """User, dashboard and admin data operations."""
 
+import secrets
+
+from flask import session
+
 from app import db
 from app.services import profile_service, recommendation_service, roadmap_service
+
+
+def ensure_user_session():
+    """Return the current identity, creating an anonymous guest if needed.
+
+    Guests get a random, unguessable username/email and an unusable password.
+    Their records are isolated by the signed browser session, so one visitor
+    can never read another visitor's journey.
+    """
+    user_id = session.get('user_id')
+    if user_id:
+        return user_id
+
+    for _ in range(3):
+        token = secrets.token_urlsafe(18)
+        username = f'guest_{token}'
+        result = db.create_user(
+            username,
+            f'{username}@guest.careerguide.local',
+            secrets.token_urlsafe(32),
+            full_name='Guest',
+        )
+        if result.get('success'):
+            session['user_id'] = result['user_id']
+            session['username'] = 'Guest'
+            session['is_admin'] = 0
+            session['is_guest'] = True
+            return result['user_id']
+    return None
 
 
 def authenticate_user(username, password):

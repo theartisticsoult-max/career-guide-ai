@@ -191,7 +191,7 @@ class TestCSRF(SecurityTestCase):
         with self.client.session_transaction() as session:
             session['user_id'] = 1
             session['username'] = 'test'
-        token = csrf_token_from_page(self.client, '/')
+        token = csrf_token_from_page(self.client, '/dashboard')
         response = self.client.post('/logout', headers={'X-CSRFToken': token})
         self.assertEqual(response.status_code, 302)
         with self.client.session_transaction() as session:

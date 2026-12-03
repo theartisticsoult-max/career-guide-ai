@@ -39,7 +39,7 @@ class TestEveryPageRenders(Phase2TestCase):
         admin = self._create_user('routeadmin_phase2', admin=True)
 
         public_pages = [
-            '/', '/categories', '/category/Healthcare', '/chatbot', '/compare',
+            '/categories', '/category/Healthcare', '/chatbot', '/compare',
             '/career/C001', '/resources', '/health', '/login', '/register',
             '/api/categories', '/api/all-careers', '/api/featured-careers',
             '/api/career/C001', '/api/search?q=engineer', '/api/category/Healthcare',
@@ -54,6 +54,13 @@ class TestEveryPageRenders(Phase2TestCase):
             with self.subTest(role='logged-out', path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200, path)
+
+        # The homepage opens the application directly instead of a landing page.
+        home = self.client.get('/')
+        self.assertEqual(home.status_code, 302)
+        self.assertIn('/dashboard', home.location)
+        dashboard = self.client.get('/dashboard')
+        self.assertEqual(dashboard.status_code, 200)
 
         with self.client.session_transaction() as session:
             session['user_id'] = regular['id']
