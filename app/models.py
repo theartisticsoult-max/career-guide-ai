@@ -14,6 +14,7 @@ from datetime import datetime
 
 from sqlalchemy import event, func, or_, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import sqlalchemy
@@ -448,22 +449,33 @@ class Database:
     # ============ USER MANAGEMENT ============
     def create_user(self, username, email, password, full_name=None, phone=None,
                     education=None, stream=None):
-        try:
-            with self._context():
-                user = User(
-                    username=username,
-                    email=email,
-                    password=generate_password_hash(password),
-                    full_name=full_name,
-                    phone=phone,
-                    education=education,
-                    stream=stream,
-                )
-                sqlalchemy.session.add(user)
+        with self._context():
+            # Check for existing username or email before inserting
+            existing_user = User.query.filter(
+                (User.username == username) | (User.email == email)
+            ).first()
+            if existing_user:
+                if existing_user.username == username:
+                    return {'success': False, 'error': 'Username already exists. Please choose another username.'}
+                else:
+                    return {'success': False, 'error': 'An account with this email already exists. Please log in.'}
+
+            user = User(
+                username=username,
+                email=email,
+                password=generate_password_hash(password),
+                full_name=full_name,
+                phone=phone,
+                education=education,
+                stream=stream,
+            )
+            sqlalchemy.session.add(user)
+            try:
                 sqlalchemy.session.commit()
                 return {'success': True, 'user_id': user.id}
-        except Exception as exc:
-            return {'success': False, 'error': str(exc)}
+            except IntegrityError:
+                sqlalchemy.session.rollback()
+                return {'success': False, 'error': 'Username or email already exists. Please choose different values.'}
 
     def authenticate_user(self, username, password):
         with self._context():

@@ -95,7 +95,7 @@ def register():
             flash('Registration successful! Tell us a little about yourself.', 'success')
             return redirect(url_for('main.profile'))
         else:
-            flash(f'Registration failed: {result["error"]}', 'error')
+            flash(result['error'], 'error')
 
     return render_template('register.html')
 
