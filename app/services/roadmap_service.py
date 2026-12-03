@@ -4,13 +4,14 @@ The language model may write roadmap text, but only as validated JSON. If it is
 unavailable or returns anything invalid, a deterministic roadmap built from the
 career catalogue is used instead.
 """
+import json
 import math
 from datetime import datetime
 
 from app.extensions import sqlalchemy
 from app.models import Roadmap, RoadmapItem
-from app.services import career_data, chatbot_service, recommendation_service
-from app.services.llm_response import parse_roadmap
+from app.services import career_data, chatbot_service, recommendation_service, skill_gap_service
+from app.services.llm_response import parse_adaptive_roadmap, parse_roadmap
 
 ROADMAP_SYSTEM_PROMPT = """You write practical career roadmaps for students and career changers.
 Use only the career facts supplied by the application. Do not name specific
@@ -141,6 +142,144 @@ def generate_items(career):
     return parse_roadmap(raw) or fallback
 
 
+ADAPTIVE_ROADMAP_SYSTEM_PROMPT = """You adapt a career roadmap to a student's
+time and current knowledge. Use only the supplied career facts and skill lists.
+Do not invent salaries, rankings, institutes, employers or guarantees.
+
+Respond with a single valid JSON object and no other text:
+{"roadmap": [{"phase": "Week 1", "type": "skill|course|project|certification|exam",
+"title": "...", "detail": "...", "est_weeks": 1,
+"week_label": "Week 1", "objective": "...", "skills": ["..."],
+"assignment": "...", "project_milestone": "...", "next_action": "...",
+"hours_per_week": 4}]}
+Return 4-12 items. Keep the supplied weekly pace in mind. Use only listed types.
+Keep detail under 1000 characters and all other text fields under 500 characters.
+"""
+
+
+def _adaptive_focus(career, submitted_skills, analysis=None):
+    focus = [skill for skill in _split_list(submitted_skills)]
+    if not focus and analysis:
+        focus = list(analysis.get('possessed_skills', [])) + list(analysis.get('missing_skills', []))
+    if not focus:
+        focus = _split_list(career.get('Key_Technical_Skills')) + _split_list(career.get('Key_Soft_Skills'))
+    seen = set()
+    result = []
+    for skill in focus:
+        key = skill.casefold()
+        if key not in seen:
+            seen.add(key)
+            result.append(skill)
+    return result[:6]
+
+
+def _scaled_weeks(weeks, hours_per_week):
+    adjusted = math.ceil((weeks or 1) * 4 / max(1, hours_per_week))
+    return max(1, min(52, adjusted))
+
+
+def build_adaptive_fallback(career, hours_per_week, learning_weeks, current_skills,
+                            experience_level):
+    """Create weekly-plan fields from the existing deterministic roadmap."""
+    items = build_fallback(career)
+    focus = _adaptive_focus(career, current_skills)
+    name = _as_text(career.get('Career_Name')) or 'this career'
+    for index, item in enumerate(items[:max(4, min(6, learning_weeks))]):
+        item['est_weeks'] = _scaled_weeks(item.get('est_weeks', 1), hours_per_week)
+        item['week_label'] = 'Week {}'.format(index + 1) if index < learning_weeks else item['phase']
+        item['objective'] = 'Understand and apply: ' + item['title'] + ' for ' + name + '.'
+        item['skills_json'] = json.dumps(focus[:2] or [item['title']])
+        item['assignment'] = item['detail']
+        item['project_milestone'] = (
+            'Save a short write-up of what you built for ' + item['title'] + '.'
+            if item['type'] == 'project' else 'Prepare one practical example for ' + item['title'] + '.'
+        )
+        item['next_action'] = 'Complete this step, then mark it done to unlock the next one.'
+        item['hours_per_week'] = hours_per_week
+    return items[:max(4, min(6, learning_weeks))]
+
+
+def generate_adaptive_items(career, hours_per_week, learning_weeks, current_skills,
+                            experience_level):
+    """Use validated AI wording, with the deterministic weekly plan as fallback."""
+    fallback = build_adaptive_fallback(
+        career, hours_per_week, learning_weeks, current_skills, experience_level
+    )
+    focus = _adaptive_focus(career, current_skills)
+    prompt = (
+        'Create a practical weekly learning plan for this career.\n'
+        'Career: ' + _as_text(career.get('Career_Name')) + '\n'
+        'Category: ' + _as_text(career.get('Category')) + '\n'
+        'Education: ' + _as_text(career.get('Required_Degree')) + '\n'
+        'Entry route: ' + _as_text(career.get('Entrance_Exams')) + '\n'
+        'Key skills: ' + _as_text(career.get('Key_Technical_Skills')) + '\n'
+        'Soft skills: ' + _as_text(career.get('Key_Soft_Skills')) + '\n'
+        'Current skills: ' + ', '.join(focus) + '\n'
+        'Experience level: ' + (_as_text(experience_level) or 'student') + '\n'
+        'Available hours per week: ' + str(hours_per_week) + '\n'
+        'Weeks available: ' + str(learning_weeks) + '\n'
+    )
+    raw = chatbot_service.call_groq_completion(
+        prompt, ADAPTIVE_ROADMAP_SYSTEM_PROMPT, max_tokens=2200
+    )
+    return parse_adaptive_roadmap(raw, max_items=12) or fallback
+
+
+def _adaptive_meta(roadmap):
+    return {
+        'hours_per_week': roadmap.hours_per_week,
+        'learning_weeks': roadmap.learning_weeks,
+        'experience_level': roadmap.experience_level,
+        'adapted_at': (
+            roadmap.adapted_at.isoformat(sep=' ', timespec='seconds')
+            if roadmap.adapted_at else None
+        ),
+    }
+
+
+def adapt_roadmap(user_id, hours_per_week, learning_weeks, current_skills,
+                  experience_level):
+    """Create a new roadmap version adapted to available time and known skills."""
+    try:
+        hours_per_week = int(hours_per_week)
+        learning_weeks = int(learning_weeks)
+    except (TypeError, ValueError):
+        return {'success': False, 'error': 'Enter valid weekly hours and weeks.'}
+    if not 1 <= hours_per_week <= 40 or not 1 <= learning_weeks <= 52:
+        return {'success': False, 'error': 'Use 1-40 hours per week and 1-52 weeks.'}
+
+    chosen = recommendation_service.get_chosen_career(user_id)
+    if chosen is None:
+        return {'success': False, 'error': 'Choose a career first.'}
+    career_id = chosen['career_id']
+    career = career_data.get_career(career_id) or {}
+    analysis = skill_gap_service.latest(user_id, career_id)
+    focus = _adaptive_focus(career, current_skills, analysis)
+    previous = Roadmap.query.filter_by(
+        user_id=user_id, career_id=career_id
+    ).order_by(Roadmap.version.desc()).first()
+    version = (previous.version + 1) if previous and previous.version else 1
+
+    roadmap = Roadmap(
+        user_id=user_id,
+        career_id=career_id,
+        version=version,
+        hours_per_week=hours_per_week,
+        learning_weeks=learning_weeks,
+        experience_level=_as_text(experience_level) or 'student',
+        current_skills_json=json.dumps(focus),
+        adapted_at=datetime.utcnow(),
+    )
+    sqlalchemy.session.add(roadmap)
+    sqlalchemy.session.flush()
+    for item in generate_adaptive_items(
+        career, hours_per_week, learning_weeks, current_skills, experience_level
+    ):
+        sqlalchemy.session.add(RoadmapItem(roadmap_id=roadmap.id, **item))
+    sqlalchemy.session.commit()
+    return {'success': True, 'version': version, 'roadmap': get_roadmap(user_id)}
+
+
 def _item_dict(item):
     data = item.to_dict()
     data['done'] = bool(data['done'])
@@ -183,6 +322,7 @@ def get_roadmap(user_id):
         'next_milestone': next_milestone,
         'done_count': done,
         'progress': progress,
+        'adaptive': _adaptive_meta(roadmap),
     }
 
 

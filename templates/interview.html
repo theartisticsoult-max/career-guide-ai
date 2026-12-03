@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Interview Practice - CareerGuide AI{% endblock %}
+
+{% block content %}
+<section class="results-section">
+    <div class="container">
+        <div class="results-header">
+            <h1>Interview Practice</h1>
+            <p>Short, career-specific questions with guidance and saved feedback.</p>
+        </div>
+
+        <div class="info-card">
+            <h3><i data-feather="message-circle"></i> Prepare questions</h3>
+            <form method="POST" action="{{ url_for('main.interview') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="generate">
+
+                <label for="career_id">Career</label>
+                <select id="career_id" name="career_id" required>
+                    <option value="">Select a career</option>
+                    {% for career in careers %}
+                    <option value="{{ career.Career_ID }}" {% if career.Career_ID == selected_career_id %}selected{% endif %}>
+                        {{ career.Career_Name }} ({{ career.Category }})
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <p><button type="submit" class="btn btn-primary btn-small">Get practice questions</button></p>
+            </form>
+        </div>
+
+        {% for question in questions %}
+        <div class="info-card">
+            <h3>{{ loop.index }}. {{ question.question }}</h3>
+            <p>
+                <span class="career-badge">{{ question.category|title }}</span>
+                <span class="career-badge">{{ question.difficulty }}</span>
+                <span class="career-badge">{{ 'AI-written' if question.source == 'ai' else 'Built-in' }}</span>
+                {% if question.answered %}<span class="career-badge">Answered</span>{% endif %}
+            </p>
+
+            <p><strong>Guidance:</strong> {{ question.explanation }}</p>
+
+            <form method="POST" action="{{ url_for('main.interview') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="answer">
+                <input type="hidden" name="question_id" value="{{ question.id }}">
+                <label for="answer-{{ loop.index }}">Your answer</label>
+                <textarea id="answer-{{ loop.index }}" name="answer" rows="5">{{ question.answer or '' }}</textarea>
+                <p><button type="submit" class="btn btn-small btn-primary">Save answer and get feedback</button></p>
+            </form>
+
+            {% if question.feedback %}
+            <div class="info-card">
+                <h3>Feedback</h3>
+                <p><strong>Score:</strong> {{ question.score }} / 100</p>
+                <p><strong>Strengths</strong></p>
+                <ul>
+                    {% for item in question.feedback.strengths or [] %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+                <p><strong>Improve</strong></p>
+                <ul>
+                    {% for item in question.feedback.improvements or [] %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+                <p><strong>Next step:</strong> {{ question.feedback.next_action }}</p>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="info-card">
+            <p>No practice questions yet. Choose a career above to create a short set.</p>
+        </div>
+        {% endfor %}
+
+        <p><a href="{{ url_for('main.journey') }}">Back to My Journey →</a></p>
+    </div>
+</section>
+{% endblock %}

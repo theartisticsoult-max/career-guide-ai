@@ -277,6 +277,11 @@ class Roadmap(BaseModel):
     career_id = sqlalchemy.Column(sqlalchemy.String)
     version = sqlalchemy.Column(sqlalchemy.Integer, default=1)
     generated_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP, server_default=func.current_timestamp())
+    hours_per_week = sqlalchemy.Column(sqlalchemy.Integer)
+    learning_weeks = sqlalchemy.Column(sqlalchemy.Integer)
+    experience_level = sqlalchemy.Column(sqlalchemy.String)
+    current_skills_json = sqlalchemy.Column(sqlalchemy.Text)
+    adapted_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP)
 
     items = sqlalchemy.orm.relationship(
         'RoadmapItem', backref='roadmap', cascade='all, delete-orphan', passive_deletes=True
@@ -305,6 +310,13 @@ class RoadmapItem(BaseModel):
     est_weeks = sqlalchemy.Column(sqlalchemy.Integer)
     done = sqlalchemy.Column(sqlalchemy.Boolean, default=False)
     done_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP)
+    week_label = sqlalchemy.Column(sqlalchemy.String)
+    objective = sqlalchemy.Column(sqlalchemy.Text)
+    skills_json = sqlalchemy.Column(sqlalchemy.Text)
+    assignment = sqlalchemy.Column(sqlalchemy.Text)
+    project_milestone = sqlalchemy.Column(sqlalchemy.Text)
+    next_action = sqlalchemy.Column(sqlalchemy.Text)
+    hours_per_week = sqlalchemy.Column(sqlalchemy.Integer)
 
 
 class ChatMessage(BaseModel):
@@ -318,6 +330,124 @@ class ChatMessage(BaseModel):
     )
     role = sqlalchemy.Column(sqlalchemy.String, nullable=False)
     message = sqlalchemy.Column(sqlalchemy.Text, nullable=False)
+    created_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP, server_default=func.current_timestamp())
+
+
+
+
+
+
+class SkillGapAnalysis(BaseModel):
+    """Latest code-computed skill comparison, with validated AI enrichment."""
+
+    __tablename__ = 'skill_gap_analyses'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True)
+    user_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    career_id = sqlalchemy.Column(sqlalchemy.String, nullable=False)
+    education_level = sqlalchemy.Column(sqlalchemy.String)
+    experience_level = sqlalchemy.Column(sqlalchemy.String)
+    current_skills_json = sqlalchemy.Column(sqlalchemy.Text)
+    analysis_json = sqlalchemy.Column(sqlalchemy.Text)
+    source = sqlalchemy.Column(sqlalchemy.String, default='fallback')
+    created_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP, server_default=func.current_timestamp())
+
+
+class SkillProgress(BaseModel):
+    """User-owned progress for a skill linked to a career."""
+
+    __table_args__ = (
+        sqlalchemy.UniqueConstraint(
+            'user_id', 'career_id', 'skill_name', name='uq_skill_progress_user_career_skill',
+        ),
+    )
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True)
+    user_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    career_id = sqlalchemy.Column(sqlalchemy.String, nullable=False)
+    skill_name = sqlalchemy.Column(sqlalchemy.String, nullable=False)
+    status = sqlalchemy.Column(sqlalchemy.String, default='learning')
+    created_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP, server_default=func.current_timestamp())
+    updated_at = sqlalchemy.Column(
+        sqlalchemy.TIMESTAMP, server_default=func.current_timestamp(),
+        onupdate=func.current_timestamp(),
+    )
+
+
+class RecommendedProject(BaseModel):
+    """Personalised project idea with the full validated payload stored as JSON."""
+
+    __tablename__ = 'recommended_projects'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True)
+    user_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    career_id = sqlalchemy.Column(sqlalchemy.String, nullable=False)
+    project_key = sqlalchemy.Column(sqlalchemy.String, nullable=False)
+    payload_json = sqlalchemy.Column(sqlalchemy.Text)
+    difficulty = sqlalchemy.Column(sqlalchemy.String)
+    status = sqlalchemy.Column(sqlalchemy.String, default='suggested')
+    portfolio_value = sqlalchemy.Column(sqlalchemy.Text)
+    created_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP, server_default=func.current_timestamp())
+    updated_at = sqlalchemy.Column(
+        sqlalchemy.TIMESTAMP, server_default=func.current_timestamp(),
+        onupdate=func.current_timestamp(),
+    )
+
+
+class InterviewQuestion(BaseModel):
+    """Career-specific practice question and validated explanation."""
+
+    __tablename__ = 'interview_questions'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True)
+    user_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    career_id = sqlalchemy.Column(sqlalchemy.String, nullable=False)
+    category = sqlalchemy.Column(sqlalchemy.String)
+    difficulty = sqlalchemy.Column(sqlalchemy.String)
+    question = sqlalchemy.Column(sqlalchemy.Text, nullable=False)
+    explanation = sqlalchemy.Column(sqlalchemy.Text)
+    source = sqlalchemy.Column(sqlalchemy.String, default='fallback')
+    created_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP, server_default=func.current_timestamp())
+
+    answers = sqlalchemy.orm.relationship(
+        'InterviewAnswer', backref='question', cascade='all, delete-orphan', passive_deletes=True
+    )
+
+
+class InterviewAnswer(BaseModel):
+    """A submitted practice answer and its validated/code-based feedback."""
+
+    __tablename__ = 'interview_answers'
+
+    id = sqlalchemy.Column(sqlalchemy.Integer, primary_key=True)
+    question_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('interview_questions.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    user_id = sqlalchemy.Column(
+        sqlalchemy.Integer,
+        sqlalchemy.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+    )
+    answer = sqlalchemy.Column(sqlalchemy.Text, nullable=False)
+    feedback_json = sqlalchemy.Column(sqlalchemy.Text)
+    score = sqlalchemy.Column(sqlalchemy.Integer)
     created_at = sqlalchemy.Column(sqlalchemy.TIMESTAMP, server_default=func.current_timestamp())
 
 
@@ -422,7 +552,7 @@ class Database:
             sqlalchemy.create_all()
             copy_legacy_sqlite_data(sqlalchemy.session)
             self._seed_admin()
-        print('✅ Database initialized successfully!')
+        print('[OK] Database initialized successfully!')
 
     def _seed_admin(self):
         username = os.getenv('ADMIN_USERNAME')

@@ -3,8 +3,8 @@
 An AI-assisted career guidance web application for Indian students and career
 changers. Users can either choose a career directly or complete one 12-question
 discovery assessment. Both paths lead to a code-ranked shortlist, a personal
-roadmap with saved progress, and an AI Career Mentor that uses the user's saved
-context.
+roadmap with saved progress, skill-gap analysis, portfolio projects, interview
+practice, and an AI Career Mentor that uses the user's saved context.
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-2.3-000000?logo=flask&logoColor=white)
@@ -37,19 +37,26 @@ context.
 - 🔍 **Career Explorer** – search 300 careers across 20 industries, compare roles and choose without an assessment
 - 📝 **Career Discovery** – one 12-question, roughly three-minute flow with no right or wrong answers
 - 🏆 **Code-Ranked Recommendations** – deterministic ranking from answers, profile, education, skills and location, with top three shown first
-- 🗺️ **Personal Roadmap** – qualifications, skills, resources, projects, internships, resume preparation and saved progress
-- 🤖 **AI Career Mentor** – practical, structured answers using saved profile, discovery answers, recommendations and roadmap milestones
+- 🗺️ **Personal Roadmap** – qualifications, skills, resources, projects, internships, resume preparation and saved progress, with a weekly plan that adapts to available hours and current skills
+- 🧩 **Skill-Gap Analysis** – code-compares the selected career's required skills with skills you already have; AI may only add bounded guidance as validated JSON
+- 🛠️ **Portfolio Projects** – four practical ideas matched to the selected career and skill gaps, with saved suggested/in-progress/completed status
+- 🎤 **Interview Practice** – career-specific questions with validated guidance and saved, scored feedback
+- 📊 **Real Progress Tracking** – dashboard and My Journey summarize saved roadmap, skill, project and interview progress without invented percentages
+- 🤖 **AI Career Mentor** – practical, structured answers using saved profile, discovery answers, recommendations, roadmap milestones, skill gaps, projects and interview progress
 - 👤 **User Accounts & Dashboard** – register, log in, complete a one-time profile and resume a journey at any point
 - 🛡️ **Admin Dashboard** – user statistics, user management and action logs
 
-Ranking and matching are always done in Python. The language model only writes
-explanations and roadmaps as validated JSON; if it is unavailable or returns
+Ranking, matching, question selection, scoring and progress are always done in
+Python. The language model only writes bounded explanations, guidance, weekly
+plan wording and feedback as validated JSON; if it is unavailable or returns
 invalid data, the application uses a deterministic non-LLM fallback.
 
 The old `/quiz`, `/psychometric-test`, `/iq-test` and result pages still redirect
 to the legacy combined assessment for compatibility, but they are no longer in
 the primary navigation or shown as a required step in the new journeys. See
-[UPGRADE_NOTES.md](UPGRADE_NOTES.md) for the full change summary.
+[UPGRADE_NOTES.md](UPGRADE_NOTES.md) for the earlier upgrade summary and
+[HACKATHON_CHANGELOG.md](HACKATHON_CHANGELOG.md) for the career-development
+features added in this hackathon iteration.
 
 ## 🛠️ Tech Stack
 
@@ -71,7 +78,8 @@ career-guide-ai/
 │   ├── models.py            # SQLAlchemy models and compatibility facade
 │   ├── extensions.py        # Shared SQLAlchemy and Migrate instances
 │   ├── blueprints/          # auth, main, api and admin routes (validation only)
-│   └── services/            # Assessment, scoring, ranking, roadmap, chat and data logic
+│   └── services/            # Assessment, ranking, skill-gap, projects, interview,
+│                            # progress, roadmap, chat and data logic
 ├── data/
 │   ├── career.csv           # Enriched 300-career dataset
 │   ├── discovery_questions.py # 12-question discovery bank
@@ -135,7 +143,7 @@ See `.env.example` for a copyable template.
 | `SKIP_DB_CREATE` | Set to `1` for migration commands to skip app seeding | `0` |
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Optional admin bootstrap; all three are required and no admin is created unless none exists | Empty |
 | `FLASK_DEBUG` | Set to `1` for local debug only | `0` |
-| `GROQ_API_KEY` | Groq API key for AI explanations, roadmaps and chat | Optional (fallback used) |
+| `GROQ_API_KEY` | Groq API key for AI explanations, guidance, weekly plans and chat | Optional (fallback used) |
 | `GROQ_MODEL` | Groq model identifier | `openai/gpt-oss-120b` |
 
 No default admin account is created. Set all three `ADMIN_*` values if you need
@@ -166,8 +174,8 @@ one; otherwise create it through your own seed process.
 
 ## 🔮 Future Improvements
 
-- Resume upload and skill-gap analysis
-- More granular roadmap progress analytics
+- Resume upload to prefill current skills for skill-gap analysis
+- More granular weekly progress analytics
 - Additional language support
 
 ## 👩‍💻 Author

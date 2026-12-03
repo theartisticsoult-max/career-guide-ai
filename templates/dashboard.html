@@ -53,6 +53,21 @@
             <p><a href="{{ url_for('main.chatbot') }}">Ask the AI Career Mentor →</a></p>
         </div>
 
+        <div class="dashboard-card full-width">
+            <h2><i data-feather="tool"></i> Build Your Skills</h2>
+            <p>Check your skill gaps, create portfolio projects and practise interview answers.</p>
+            <p>
+                <a href="{{ url_for('main.skill_gap') }}" class="btn btn-small btn-outline">Skill Gap</a>
+                <a href="{{ url_for('main.projects') }}" class="btn btn-small btn-outline">Projects</a>
+                <a href="{{ url_for('main.interview') }}" class="btn btn-small btn-outline">Interview Practice</a>
+            </p>
+            {% if hackathon_progress.recommended_next_action %}
+                <div class="result-preview">
+                    <p>Suggested next step: <strong>{{ hackathon_progress.recommended_next_action }}</strong></p>
+                </div>
+            {% endif %}
+        </div>
+
     </div>
 </div>
 

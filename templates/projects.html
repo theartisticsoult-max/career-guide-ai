@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Portfolio Projects - CareerGuide AI{% endblock %}
+
+{% block content %}
+<section class="results-section">
+    <div class="container">
+        <div class="results-header">
+            <h1>Portfolio Projects</h1>
+            <p>Practical project ideas matched to your career and the skills you are building.</p>
+        </div>
+
+        <div class="info-card">
+            <h3><i data-feather="briefcase"></i> Recommend projects</h3>
+            <form method="POST" action="{{ url_for('main.projects') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="generate">
+
+                <label for="career_id">Career</label>
+                <select id="career_id" name="career_id" required>
+                    <option value="">Select a career</option>
+                    {% for career in careers %}
+                    <option value="{{ career.Career_ID }}" {% if career.Career_ID == selected_career_id %}selected{% endif %}>
+                        {{ career.Career_Name }} ({{ career.Category }})
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <p><button type="submit" class="btn btn-primary btn-small">Get project ideas</button></p>
+            </form>
+        </div>
+
+        {% for project in projects %}
+        <div class="info-card">
+            <h3>{{ loop.index }}. {{ project.title }}</h3>
+            <p>
+                <span class="career-badge">{{ project.difficulty }}</span>
+                <span class="career-badge">{{ project.status|replace('_', ' ')|title }}</span>
+                <span class="career-badge">{{ 'AI-written' if project.source == 'ai' else 'Built-in' }}</span>
+            </p>
+            <p>{{ project.description }}</p>
+
+            {% if project.required_skills %}
+            <p><strong>Skills used:</strong>
+                {% for skill in project.required_skills %}<span class="skill-tag">{{ skill }}</span>{% endfor %}
+            </p>
+            {% endif %}
+
+            <p><strong>What you will show</strong></p>
+            <ul>
+                {% for outcome in project.outcomes %}<li>{{ outcome }}</li>{% endfor %}
+            </ul>
+
+            <p><strong>Milestones</strong></p>
+            <ol>
+                {% for milestone in project.milestones %}<li>{{ milestone }}</li>{% endfor %}
+            </ol>
+
+            <p><strong>Portfolio value:</strong> {{ project.portfolio_value }}</p>
+
+            <form method="POST" action="{{ url_for('main.projects') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="status">
+                <input type="hidden" name="project_id" value="{{ project.id }}">
+                <label for="project-status-{{ loop.index }}">Your progress</label>
+                <select id="project-status-{{ loop.index }}" name="status">
+                    <option value="suggested" {% if project.status == 'suggested' %}selected{% endif %}>Suggested</option>
+                    <option value="in_progress" {% if project.status == 'in_progress' %}selected{% endif %}>In progress</option>
+                    <option value="completed" {% if project.status == 'completed' %}selected{% endif %}>Completed</option>
+                </select>
+                <button type="submit" class="btn btn-small btn-outline">Save progress</button>
+            </form>
+        </div>
+        {% else %}
+        <div class="info-card">
+            <p>No projects yet. Choose a career above and generate a short project list.</p>
+        </div>
+        {% endfor %}
+
+        <p><a href="{{ url_for('main.journey') }}">Back to My Journey →</a></p>
+    </div>
+</section>
+{% endblock %}

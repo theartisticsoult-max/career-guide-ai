@@ -26,6 +26,38 @@
         </div>
 
         <div class="info-card">
+            <h3><i data-feather="clock"></i> Adapt this roadmap</h3>
+            <p>Set your weekly time and current skills. The plan will be rebuilt around that input.</p>
+            <form method="POST" action="{{ url_for('main.roadmap') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="adapt">
+
+                <label for="hours_per_week">Hours per week</label>
+                <input type="number" id="hours_per_week" name="hours_per_week" min="1" max="40" value="{{ roadmap_data.adaptive.hours_per_week or 4 }}">
+
+                <label for="learning_weeks">Weeks available</label>
+                <input type="number" id="learning_weeks" name="learning_weeks" min="1" max="52" value="{{ roadmap_data.adaptive.learning_weeks or 6 }}">
+
+                <label for="current_skills">Skills you already have</label>
+                <input type="text" id="current_skills" name="current_skills" placeholder="e.g. Python, communication">
+
+                <label for="experience_level">Experience level</label>
+                <select id="experience_level" name="experience_level">
+                    {% set level = roadmap_data.adaptive.experience_level or 'student' %}
+                    <option value="student" {% if level == 'student' %}selected{% endif %}>Student</option>
+                    <option value="beginner" {% if level == 'beginner' %}selected{% endif %}>Beginner</option>
+                    <option value="intermediate" {% if level == 'intermediate' %}selected{% endif %}>Intermediate</option>
+                    <option value="advanced" {% if level == 'advanced' %}selected{% endif %}>Advanced</option>
+                </select>
+
+                <p><button type="submit" class="btn btn-small btn-primary">Build my weekly plan</button></p>
+            </form>
+            {% if roadmap_data.adaptive.adapted_at %}
+            <p><strong>Last adapted:</strong> {{ roadmap_data.adaptive.adapted_at }}</p>
+            {% endif %}
+        </div>
+
+        <div class="info-card">
             <h3><i data-feather="trending-up"></i> Progress</h3>
             <div class="quiz-progress">
                 <div class="progress-bar" style="width: {{ roadmap_data.progress }}%"></div>
@@ -46,6 +78,8 @@
                 <span class="career-badge">{{ item.type|title }}</span>
             </p>
             <p>{{ item.detail }}</p>
+            {% if item.objective %}<p><strong>Objective:</strong> {{ item.objective }}</p>{% endif %}
+            {% if item.week_label %}<p><strong>Schedule:</strong> {{ item.week_label }}</p>{% endif %}
             {% if item.est_weeks %}<p><strong>Estimated time:</strong> {{ item.est_weeks }} weeks</p>{% endif %}
             {% if item.done %}<p><strong>Completed</strong></p>{% endif %}
 

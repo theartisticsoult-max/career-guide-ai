@@ -5,9 +5,13 @@ from app.services import (
     assessment_service,
     career_data,
     discovery_service,
+    interview_service,
     profile_service,
+    progress_service,
+    project_service,
     recommendation_service,
     roadmap_service,
+    skill_gap_service,
     user_service,
 )
 from data.assessment_questions import (
@@ -224,9 +228,23 @@ def roadmap():
     """View the chosen career's roadmap and update item progress."""
     user_id = session['user_id']
     if request.method == 'POST':
-        result = roadmap_service.toggle_item(user_id, request.form.get('item_id', ''))
-        flash('Step updated.' if result['success'] else result['error'],
-              'success' if result['success'] else 'error')
+        action = request.form.get('action', 'toggle')
+        if action == 'adapt':
+            result = roadmap_service.adapt_roadmap(
+                user_id,
+                request.form.get('hours_per_week', '4'),
+                request.form.get('learning_weeks', '6'),
+                request.form.get('current_skills', ''),
+                request.form.get('experience_level', 'student'),
+            )
+            message = (
+                'Weekly plan created for your available time.'
+                if result['success'] else result['error']
+            )
+        else:
+            result = roadmap_service.toggle_item(user_id, request.form.get('item_id', ''))
+            message = 'Step updated.' if result['success'] else result['error']
+        flash(message, 'success' if result['success'] else 'error')
         return redirect(url_for('main.roadmap'))
 
     data = roadmap_service.get_roadmap(user_id)
@@ -306,6 +324,111 @@ def journey():
         needs_assessment=recommendations['needs_assessment'],
         chosen=recommendations['chosen'],
         roadmap_data=roadmap_service.get_roadmap(user_id),
+        progress=progress_service.get_progress(user_id),
+    )
+
+
+@main_bp.route('/skill-gap', methods=['GET', 'POST'])
+def skill_gap():
+    """Analyze the selected career's skills against the student's skills."""
+    user_id = session['user_id']
+    if request.method == 'POST':
+        action = request.form.get('action', 'analyze')
+        if action == 'skill_status':
+            result = skill_gap_service.set_skill_status(
+                user_id,
+                request.form.get('skill_name', ''),
+                request.form.get('status', ''),
+                career_id=request.form.get('career_id', ''),
+            )
+            message = 'Skill status saved.' if result['success'] else result['error']
+        else:
+            result = skill_gap_service.analyze(
+                user_id,
+                career_id=request.form.get('career_id', ''),
+                current_skills=request.form.get('current_skills', ''),
+                education_level=request.form.get('education_level', ''),
+                experience_level=request.form.get('experience_level', ''),
+            )
+            message = 'Skill-gap analysis saved.' if result['success'] else result['error']
+        flash(message, 'success' if result['success'] else 'error')
+        return redirect(url_for('main.skill_gap', career_id=request.form.get('career_id', '')))
+
+    chosen = recommendation_service.get_chosen_career(user_id)
+    career_id = request.args.get('career_id') or (chosen or {}).get('career_id') or ''
+    return render_template(
+        'skill_gap.html',
+        careers=career_data.get_compare_options(),
+        selected_career_id=career_id,
+        analysis=skill_gap_service.latest(user_id, career_id or None),
+        chosen=chosen,
+    )
+
+
+@main_bp.route('/projects', methods=['GET', 'POST'])
+def projects():
+    """Generate and track portfolio projects matched to the chosen career."""
+    user_id = session['user_id']
+    if request.method == 'POST':
+        action = request.form.get('action', 'generate')
+        if action == 'status':
+            result = project_service.set_status(
+                user_id, request.form.get('project_id', ''),
+                request.form.get('status', '')
+            )
+        else:
+            result = project_service.recommend(
+                user_id, request.form.get('career_id', '')
+            )
+        flash(
+            'Project updated.' if result['success'] else result['error'],
+            'success' if result['success'] else 'error',
+        )
+        return redirect(url_for('main.projects'))
+
+    chosen = recommendation_service.get_chosen_career(user_id)
+    career_id = request.args.get('career_id') or (chosen or {}).get('career_id') or ''
+    return render_template(
+        'projects.html',
+        careers=career_data.get_compare_options(),
+        selected_career_id=career_id,
+        projects=project_service.get_projects(user_id, career_id or None),
+        chosen=chosen,
+    )
+
+
+@main_bp.route('/interview', methods=['GET', 'POST'])
+def interview():
+    """Career-specific interview practice with saved feedback."""
+    user_id = session['user_id']
+    if request.method == 'POST':
+        action = request.form.get('action', 'generate')
+        if action == 'answer':
+            result = interview_service.submit_answer(
+                user_id, request.form.get('question_id', ''),
+                request.form.get('answer', '')
+            )
+            message = (
+                'Answer saved with feedback.' if result['success'] else result['error']
+            )
+        else:
+            result = interview_service.generate_questions(
+                user_id, request.form.get('career_id', '')
+            )
+            message = (
+                'Practice questions ready.' if result['success'] else result['error']
+            )
+        flash(message, 'success' if result['success'] else 'error')
+        return redirect(url_for('main.interview'))
+
+    chosen = recommendation_service.get_chosen_career(user_id)
+    career_id = request.args.get('career_id') or (chosen or {}).get('career_id') or ''
+    return render_template(
+        'interview.html',
+        careers=career_data.get_compare_options(),
+        selected_career_id=career_id,
+        questions=interview_service.get_questions(user_id, career_id or None),
+        chosen=chosen,
     )
 
 

@@ -51,6 +51,29 @@
             {% endif %}
         </div>
 
+        <div id="progress" class="info-card">
+            <h3><i data-feather="activity"></i> Progress</h3>
+            {% if progress.has_data %}
+                <p><strong>Roadmap:</strong> {{ progress.roadmap_done_count }} of {{ progress.roadmap_total }} steps ({{ progress.roadmap_progress }}%)</p>
+                <p><strong>Skills developed:</strong> {{ progress.skills_developed|join(', ') or 'None yet' }}</p>
+                <p><strong>Projects completed:</strong> {{ progress.projects_completed|join(', ') or 'None yet' }}</p>
+                <p><strong>Interview practice:</strong> {{ progress.interview_answered_count }} of {{ progress.interview_total }} answered{% if progress.interview_average_score is not none %} (average {{ progress.interview_average_score }}/100){% endif %}</p>
+                <h3>Suggested next steps</h3>
+                <ol>
+                    {% for item in progress.current_priorities %}
+                    <li>{{ item.label }} — {{ item.reason }}</li>
+                    {% endfor %}
+                </ol>
+                <p>
+                    <a href="{{ url_for('main.skill_gap') }}" class="btn btn-small btn-outline">Skill Gap</a>
+                    <a href="{{ url_for('main.projects') }}" class="btn btn-small btn-outline">Projects</a>
+                    <a href="{{ url_for('main.interview') }}" class="btn btn-small btn-outline">Interview Practice</a>
+                </p>
+            {% else %}
+                <p>Your progress will appear here after you choose a career and use the planning tools.</p>
+            {% endif %}
+        </div>
+
         <div id="roadmap" class="info-card">
             <h3><i data-feather="trending-up"></i> Roadmap</h3>
 

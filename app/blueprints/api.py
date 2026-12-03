@@ -2,7 +2,14 @@
 from flask import Blueprint, current_app, jsonify, request, session
 
 from app import limiter
-from app.services import career_data, chat_service
+from app.services import (
+    career_data,
+    chat_service,
+    interview_service,
+    progress_service,
+    project_service,
+    skill_gap_service,
+)
 from app.services.iq_service import submit_iq_test
 from app.services.psychometric_service import submit_psychometric
 from app.services.quiz_service import submit_quiz
@@ -48,7 +55,9 @@ def api_chatbot():
         if not message:
             return jsonify({'response': "Please enter a question or message."}), 400
 
-        response = chat_service.respond(_mentor_user_id(), message, history)
+        response = chat_service.respond(
+            _mentor_user_id(), message, history
+        )
         return jsonify({'response': response})
     except Exception:
         current_app.logger.exception('Chatbot error')
@@ -57,7 +66,7 @@ def api_chatbot():
 
 @api_bp.route('/api/chatbot/history')
 def api_chatbot_history():
-    """Return stored chat messages for the logged-in user."""
+    """Return stored chat messages for the signed-in user."""
     user_id = _mentor_user_id()
     return jsonify({
         'logged_in': bool(user_id),
@@ -74,6 +83,69 @@ def api_chatbot_clear():
     except Exception:
         current_app.logger.exception('Chatbot clear error')
         return jsonify({'success': False}), 500
+
+
+@api_bp.route('/api/skill-gap/analyze', methods=['POST'])
+@limiter.limit('10/minute')
+def api_skill_gap_analyze():
+    data = request.json or {}
+    result = skill_gap_service.analyze(
+        session['user_id'],
+        career_id=str(data.get('career_id', '')).strip(),
+        current_skills=str(data.get('current_skills', '')).strip(),
+        education_level=str(data.get('education_level', '')).strip(),
+        experience_level=str(data.get('experience_level', '')).strip(),
+    )
+    return jsonify(result), (200 if result['success'] else 400)
+
+
+@api_bp.route('/api/skill-gap/latest')
+def api_skill_gap_latest():
+    result = skill_gap_service.latest(session['user_id'], request.args.get('career_id'))
+    return jsonify({'analysis': result})
+
+
+@api_bp.route('/api/projects/recommend', methods=['POST'])
+@limiter.limit('10/minute')
+def api_projects_recommend():
+    data = request.json or {}
+    result = project_service.recommend(
+        session['user_id'], str(data.get('career_id', '')).strip()
+    )
+    return jsonify(result), (200 if result['success'] else 400)
+
+
+@api_bp.route('/api/projects/<int:project_id>/status', methods=['POST'])
+def api_project_status(project_id):
+    data = request.json or {}
+    result = project_service.set_status(
+        session['user_id'], project_id, str(data.get('status', '')).strip()
+    )
+    return jsonify(result), (200 if result['success'] else 400)
+
+
+@api_bp.route('/api/interview/questions', methods=['POST'])
+@limiter.limit('10/minute')
+def api_interview_questions():
+    data = request.json or {}
+    result = interview_service.generate_questions(
+        session['user_id'], str(data.get('career_id', '')).strip()
+    )
+    return jsonify(result), (200 if result['success'] else 400)
+
+
+@api_bp.route('/api/interview/<int:question_id>/answer', methods=['POST'])
+def api_interview_answer(question_id):
+    data = request.json or {}
+    result = interview_service.submit_answer(
+        session['user_id'], question_id, str(data.get('answer', '')).strip()
+    )
+    return jsonify(result), (200 if result['success'] else 400)
+
+
+@api_bp.route('/api/progress')
+def api_progress():
+    return jsonify(progress_service.get_progress(session['user_id']))
 
 
 @api_bp.route('/api/all-careers')

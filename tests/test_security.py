@@ -255,3 +255,55 @@ class TestApiErrorsAndLimits(SecurityTestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class TestDuplicateRegistration(SecurityTestCase):
+    def setUp(self):
+        super().setUp()
+        # Clean up any previous test users from the database
+        conn = db.get_connection()
+        try:
+            conn.execute('DELETE FROM users WHERE username LIKE ?', ('%testdup%',))
+            conn.commit()
+        finally:
+            conn.close()
+
+    def _create_user(self, username, email=None):
+        if email is None:
+            email = f'{username}@example.com'
+        result = db.create_user(username, email, 'password123')
+        return result
+
+    def test_duplicate_username(self):
+        """Registering with an existing username should show a friendly message."""
+        self._create_user('dupuser_test')
+        result = self._create_user('dupuser_test', 'newemail@example.com')
+        self.assertFalse(result['success'])
+        self.assertEqual(result['error'], 'Username already exists. Please choose another username.')
+
+    def test_duplicate_email(self):
+        """Registering with an existing email should show a friendly message."""
+        self._create_user('dupuser_email2', 'dupemail@example.com')
+        result = self._create_user('uniqueuser2', 'dupemail@example.com')
+        self.assertFalse(result['success'])
+        self.assertEqual(result['error'], 'An account with this email already exists. Please log in.')
+
+    def test_successful_registration(self):
+        """Registering with new username and email should succeed."""
+        result = self._create_user('newuser_test', 'new@example.com')
+        self.assertTrue(result['success'])
+        self.assertEqual(result['user_id'] is not None, True)
+
+    def test_duplicate_username_preserves_no_password_exposure(self):
+        """Ensure no SQL details or password hashes are exposed on duplicate."""
+        self._create_user('nopass_expose', 'safe@example.com')
+        result = self._create_user('nopass_expose', 'safe2@example.com')
+        self.assertFalse(result['success'])
+        # The error message should be user-friendly, not a traceback
+        self.assertNotIn('psycopg', result['error'])
+        self.assertNotIn('UniqueViolation', result['error'])
+        self.assertNotIn('duplicate key', result['error'])
+        self.assertNotIn('password', result['error'].lower())
+
+
+
+

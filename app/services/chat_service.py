@@ -5,6 +5,7 @@ history. Logged-in users get history from the database plus their profile,
 discovery answers, recommendations, chosen career and roadmap progress.
 """
 import json
+import logging
 import re
 
 from app.extensions import sqlalchemy
@@ -18,6 +19,7 @@ from data.discovery_questions import DISCOVERY_QUESTIONS
 
 PROMPT_HISTORY_LIMIT = 8
 DISPLAY_HISTORY_LIMIT = 20
+logger = logging.getLogger(__name__)
 
 FOLLOWUP_INTENTS = {
     'skills': {
@@ -496,6 +498,31 @@ def build_context(user_id):
             if pending:
                 lines.append('- Next milestone: ' + pending.title)
 
+    # Hackathon upgrade: add persisted skill-gap, project, interview and
+    # progress context. Imported lazily to keep the service dependency graph
+    # free of cycles while retaining a safe fallback if a table is unavailable.
+    try:
+        from app.services import progress_service
+        progress = progress_service.get_progress(user_id)
+        if progress.get('skill_analysis'):
+            gaps = progress['skill_analysis'].get('missing_skills') or []
+            if gaps:
+                lines.append('- Skill gaps to check: ' + ', '.join(gaps[:5]))
+        if progress.get('skills_developed'):
+            lines.append('- Skills developed: ' + ', '.join(progress['skills_developed'][:5]))
+        if progress.get('projects_completed'):
+            lines.append('- Projects completed: ' + ', '.join(progress['projects_completed'][:3]))
+        if progress.get('interview_answered_count'):
+            lines.append(
+                '- Interview practice: {} of {} questions answered'.format(
+                    progress['interview_answered_count'], progress['interview_total']
+                )
+            )
+        if progress.get('recommended_next_action'):
+            lines.append('- Recommended next action: ' + progress['recommended_next_action'])
+    except Exception:
+        logger.exception('Could not build extended mentor context')
+
     if not lines:
         return ''
     return (
@@ -518,6 +545,7 @@ def mentor_fallback(message, context):
 
     chosen = find('Chosen career:')
     next_step = find('Next milestone:')
+    next_action = find('Recommended next action:')
     suggestions = find('Careers to explore from discovery:')
     stage = find('Stage:')
     country = find('Country:')
@@ -536,7 +564,9 @@ def mentor_fallback(message, context):
         lines.append('1. Compare ' + suggestions + ' before choosing one path.')
     else:
         lines.append('1. Tell me your education stage, stream and location so I can narrow this down.')
-    if next_step:
+    if next_action:
+        lines.append('2. Work on your recorded next action: ' + next_action + '.')
+    elif next_step:
         lines.append('2. Work on your next roadmap milestone: ' + next_step + '.')
     else:
         lines.append('2. Pick one career, then build a short roadmap from its skills and entry route.')

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Skill Gap - CareerGuide AI{% endblock %}
+
+{% block content %}
+<section class="results-section">
+    <div class="container">
+        <div class="results-header">
+            <h1>Skill Gap Analysis</h1>
+            <p>See which skills for your chosen career you already know and which ones to develop next.</p>
+        </div>
+
+        <div class="info-card">
+            <h3><i data-feather="target"></i> Analyse a career</h3>
+            <form method="POST" action="{{ url_for('main.skill_gap') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="analyze">
+
+                <label for="career_id">Career</label>
+                <select id="career_id" name="career_id" required>
+                    <option value="">Select a career</option>
+                    {% for career in careers %}
+                    <option value="{{ career.Career_ID }}" {% if career.Career_ID == selected_career_id %}selected{% endif %}>
+                        {{ career.Career_Name }} ({{ career.Category }})
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <label for="current_skills">Skills you already have</label>
+                <textarea id="current_skills" name="current_skills" rows="3" placeholder="e.g. Python, communication, algebra">{{ analysis.current_skills|join(', ') if analysis else '' }}</textarea>
+
+                <label for="education_level">Education level</label>
+                <input type="text" id="education_level" name="education_level" value="{{ analysis.education_level if analysis else '' }}" placeholder="e.g. class 12, college, graduate">
+
+                <label for="experience_level">Experience level</label>
+                <select id="experience_level" name="experience_level">
+                    {% set current_experience = analysis.experience_level if analysis else 'student' %}
+                    <option value="student" {% if current_experience == 'student' %}selected{% endif %}>Student</option>
+                    <option value="beginner" {% if current_experience == 'beginner' %}selected{% endif %}>Beginner</option>
+                    <option value="intermediate" {% if current_experience == 'intermediate' %}selected{% endif %}>Intermediate</option>
+                    <option value="advanced" {% if current_experience == 'advanced' %}selected{% endif %}>Advanced</option>
+                </select>
+
+                <p><button type="submit" class="btn btn-primary btn-small">Analyse skills</button></p>
+            </form>
+        </div>
+
+        {% if analysis %}
+        <div class="info-card">
+            <h3><i data-feather="bar-chart-2"></i> Result for {{ analysis.career_name }}</h3>
+            <p><strong>Source:</strong> {{ 'AI-written guidance' if analysis.source == 'ai' else 'built-in guidance' }}</p>
+
+            <h3>Skills you already know</h3>
+            {% if analysis.possessed_skills %}
+                {% for skill in analysis.possessed_skills %}<span class="skill-tag">{{ skill }}</span>{% endfor %}
+            {% else %}
+                <p>No exact matches yet. Add the skills you have and analyse again.</p>
+            {% endif %}
+
+            <h3>Skills to develop</h3>
+            {% for skill in analysis.missing_skills %}
+            <div class="info-card">
+                <h3>{{ skill }}</h3>
+                <p><span class="career-badge">{{ analysis.priorities[skill]|title if analysis.priorities[skill] else 'Medium' }} priority</span></p>
+                <p><strong>Resources</strong></p>
+                <ul>
+                    {% for item in analysis.resources[skill] %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+                <p><strong>Practice</strong></p>
+                <ul>
+                    {% for item in analysis.exercises[skill] %}<li>{{ item }}</li>{% endfor %}
+                </ul>
+
+                <form method="POST" action="{{ url_for('main.skill_gap') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="skill_status">
+                    <input type="hidden" name="career_id" value="{{ analysis.career_id }}">
+                    <input type="hidden" name="skill_name" value="{{ skill }}">
+                    <label for="status-{{ loop.index }}">Your progress</label>
+                    <select id="status-{{ loop.index }}" name="status">
+                        {% set status = analysis.skill_statuses.get(skill, 'learning') %}
+                        <option value="learning" {% if status == 'learning' %}selected{% endif %}>Learning</option>
+                        <option value="known" {% if status == 'known' %}selected{% endif %}>Known</option>
+                        <option value="developed" {% if status == 'developed' %}selected{% endif %}>Developed</option>
+                    </select>
+                    <button type="submit" class="btn btn-small btn-outline">Save progress</button>
+                </form>
+            </div>
+            {% else %}
+            <p>All listed career skills were matched. You can still revise your answers above.</p>
+            {% endfor %}
+
+            <p><a href="{{ url_for('main.projects', career_id=analysis.career_id) }}">See projects for these skills →</a></p>
+        </div>
+        {% else %}
+        <div class="info-card">
+            <p>No analysis saved yet. Choose a career and add the skills you already have to begin.</p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

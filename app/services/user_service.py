@@ -56,6 +56,7 @@ def is_admin(user_id):
 
 def get_dashboard_data(user_id):
     """Assemble everything the dashboard template needs."""
+    from app.services import progress_service
     chosen = recommendation_service.get_chosen_career(user_id)
     roadmap = roadmap_service.get_roadmap(user_id) if chosen else None
     recommendations = recommendation_service.get_recommendations(user_id)
@@ -75,6 +76,7 @@ def get_dashboard_data(user_id):
         'chosen': chosen,
         'roadmap': roadmap,
         'next_milestone': next_milestone,
+        'hackathon_progress': progress_service.get_progress(user_id),
     }
 
 
